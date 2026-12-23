@@ -10,6 +10,7 @@ import {
 import { isPlaylistUrl } from '../utils/validators.js';
 import { isPremiumOnlyMessage, UnplayableTrackError } from './playbackErrors.js';
 import {
+  findFatalYoutubeAccessError,
   isYoutubeAccessError,
   runYtDlp,
   sanitizeYtDlpLogText,
@@ -266,11 +267,16 @@ function spawnYtDlpStream(url: string): { process: ChildProcess; stream: Readabl
       stdout.destroy(new UnplayableTrackError('premium-only track'));
     }
 
-    try {
-      throwIfYoutubeAccessError(stderrText);
-    } catch (error) {
-      process.kill();
-      stdout.destroy(error instanceof Error ? error : new Error(String(error)));
+    // yt-dlp may emit signature/n challenge WARNINGS and still produce format 251.
+    // Only an explicit ERROR line is allowed to abort a live audio stream.
+    const fatalAccessError = findFatalYoutubeAccessError(stderrText);
+    if (fatalAccessError) {
+      try {
+        throwIfYoutubeAccessError(fatalAccessError);
+      } catch (error) {
+        process.kill();
+        stdout.destroy(error instanceof Error ? error : new Error(String(error)));
+      }
     }
   });
 
