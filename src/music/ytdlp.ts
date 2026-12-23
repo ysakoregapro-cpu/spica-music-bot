@@ -116,6 +116,20 @@ export function isYoutubeAccessError(text: string): boolean {
   return YOUTUBE_ACCESS_PATTERNS.some((pattern) => pattern.match(text));
 }
 
+/**
+ * yt-dlp can warn that YouTube's signature deciphering failed and STILL download
+ * a playable Opus stream (format 251, for example). A warning is not a fatal
+ * playback error; only an explicit yt-dlp ERROR line may abort the stream early.
+ */
+export function findFatalYoutubeAccessError(text: string): string | null {
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\s*ERROR:\s*/i.test(line) && isYoutubeAccessError(line)) {
+      return line;
+    }
+  }
+  return null;
+}
+
 export function formatYoutubeAccessError(text: string): string | null {
   for (const pattern of YOUTUBE_ACCESS_PATTERNS) {
     if (pattern.match(text)) {
